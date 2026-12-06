@@ -174,7 +174,11 @@ export class UIController {
       btn.className = `char-chip${active ? ' active' : ''}${unlocked ? '' : ' locked'}`;
       btn.style.setProperty('--chip-accent', c.accent);
       const shortName = c.shortName || c.name.slice(-2);
-      btn.innerHTML = `<span class="char-dot"></span><span>${shortName}</span>${unlocked ? '' : '<span style="font-size:10px;opacity:0.75">🔒</span>'}`;
+      const hasSprite = this.engine.chibi.hasLoadedSprite(c.id);
+      const avatarHtml = hasSprite
+        ? `<img class="char-mini-avatar" src="${c.sprite}" alt="${c.name}" />`
+        : `<span class="char-dot"></span>`;
+      btn.innerHTML = `${avatarHtml}<span>${shortName}</span>${unlocked ? '' : '<span style="font-size:10px;opacity:0.75">🔒</span>'}`;
       btn.title = unlocked ? `${c.name} · ${c.spellName}` : `需要 ${c.cost} P 解锁 ${c.name}`;
       btn.addEventListener('click', () => {
         if (unlocked) {
@@ -197,7 +201,11 @@ export class UIController {
       youmu: '❀',
       flandre: '❖',
     };
-    this.el.cutInEmblem.textContent = emblems[char.id] || '✦';
+    if (this.engine.chibi.hasLoadedSprite(char.id)) {
+      this.el.cutInEmblem.innerHTML = `<img class="cutin-portrait" src="${char.sprite}" alt="${char.name}" />`;
+    } else {
+      this.el.cutInEmblem.textContent = emblems[char.id] || '✦';
+    }
     this.el.cutInEmblem.style.borderColor = char.accent;
     this.el.cutInChar.textContent = `${char.name} · ${char.title}`;
     this.el.cutInSpell.textContent = char.spellName;
@@ -233,11 +241,18 @@ export class UIController {
 
         const card = document.createElement('div');
         card.className = `item-card${equipped ? ' selected' : ''}`;
+        const hasSprite = this.engine.chibi.hasLoadedSprite(c.id);
+        const thumbHtml = hasSprite
+          ? `<img class="drawer-char-thumb" src="${c.sprite}" alt="${c.name}" />`
+          : `<div class="drawer-char-fallback" style="border-color:${c.accent};color:${c.accent}">❖</div>`;
         card.innerHTML = `
           <div class="item-head">
-            <div>
-              <div class="item-title" style="color:${c.accent}">${c.name}</div>
-              <div class="item-subtitle">${c.spellName} · ${c.spellEn}</div>
+            <div class="item-head-left">
+              ${thumbHtml}
+              <div>
+                <div class="item-title" style="color:${c.accent}">${c.name}</div>
+                <div class="item-subtitle">${c.spellName} · ${c.spellEn}</div>
+              </div>
             </div>
             <button class="item-btn ${equipped ? 'equipped' : unlocked ? '' : 'primary'}" ${!unlocked && !canAfford ? 'disabled' : ''}>
               ${equipped ? '✦ 使用中' : unlocked ? '切换' : `解锁 ${c.cost} P`}

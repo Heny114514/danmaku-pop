@@ -21,7 +21,9 @@ export class GameEngine {
 
     this.atlas = new BulletSpriteAtlas();
     this.stageRenderer = new StageRenderer();
-    this.chibi = new ChibiRenderer();
+    this.chibi = new ChibiRenderer(() => {
+      if (this.uiCallbacks?.onStateChange) this.uiCallbacks.onStateChange();
+    });
     this.fx = new FxRenderer();
     this.director = new DanmakuDirector();
     this.companions = new CompanionManager();

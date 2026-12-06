@@ -324,6 +324,13 @@ button.glass-pill.active {
   background: var(--chip-accent, #ff6b95);
 }
 
+.char-mini-avatar {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35));
+}
+
 /* Circular Spell Bomb Gauge */
 .spell-orb-btn {
   position: relative;
@@ -444,16 +451,25 @@ button.glass-pill.active {
 }
 
 .cutin-emblem {
-  width: 68px;
-  height: 68px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   border: 2px solid rgba(255, 225, 170, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 30px;
-  background: radial-gradient(circle, rgba(255, 120, 165, 0.45), rgba(20, 10, 30, 0.8));
+  background: radial-gradient(circle, rgba(255, 120, 165, 0.42), rgba(20, 10, 30, 0.85));
   box-shadow: 0 0 28px rgba(255, 140, 185, 0.55);
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.cutin-portrait {
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
 }
 
 .cutin-char {
@@ -593,6 +609,36 @@ button.glass-pill.active {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+}
+
+.item-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-char-thumb {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  flex-shrink: 0;
+}
+
+.drawer-char-fallback {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
 }
 
 .item-title {
