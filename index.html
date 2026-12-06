@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>幻想碎弹录 ～ Danmaku Pop!</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="幻想碎弹录游戏画布"></canvas>
+
+  <!-- Spell Card Cut-in Banner -->
+  <div id="cutin-banner" class="cutin-banner" aria-hidden="true">
+    <div class="cutin-ribbon">
+      <div class="cutin-emblem" id="cutin-emblem"></div>
+      <div class="cutin-text">
+        <div class="cutin-char" id="cutin-char">博丽灵梦 · 乐园的巫女</div>
+        <div class="cutin-spell" id="cutin-spell">灵符「梦想封印」</div>
+        <div class="cutin-en" id="cutin-en">Fantasy Seal</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Zen Restore Button (only shown in Zen Mode) -->
+  <button id="zen-restore-btn" class="glass-pill zen-restore hidden" title="退出纯粹壁纸模式 (Z)">
+    ✦ 显示界面
+  </button>
+
+  <!-- Main Translucent HUD -->
+  <div id="hud-layer" class="hud-layer">
+    <!-- Top Left: Title, Power, Combo -->
+    <div class="hud-top-left">
+      <div class="glass-card brand-card">
+        <div class="brand-title">
+          <span class="brand-crest">❖</span>
+          <span>幻想碎弹录</span>
+          <span class="brand-sub">Danmaku Pop!</span>
+        </div>
+        <div class="brand-meta">
+          <span id="stage-label">博丽神社 · 暮色秋枫</span>
+          <span class="meta-dot">·</span>
+          <span id="pattern-label">樱花螺旋万华镜</span>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="glass-pill power-pill" title="灵力 P 点（用于解锁角色、随从与场景）">
+          <span class="p-badge">P</span>
+          <span id="power-value" class="stat-num">0</span>
+        </div>
+        <div id="combo-pill" class="glass-pill combo-pill hidden">
+          <span id="combo-value" class="combo-num">0</span>
+          <span class="combo-label">COMBO</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Right: Controls -->
+    <div class="hud-top-right">
+      <button id="btn-collection" class="glass-pill action-pill">
+        <span>✦ 幻想图鉴</span>
+        <span id="unlock-dot" class="unlock-dot hidden"></span>
+      </button>
+      <button id="btn-auto" class="glass-pill action-pill" title="开启后自动释放符卡并自动巡游碎弹">
+        <span id="auto-label">☽ 放空挂机</span>
+      </button>
+      <button id="btn-cutin" class="glass-pill action-pill active" title="开关符卡释放时的半透明立绘演出">
+        <span>✧ 演出</span>
+      </button>
+      <button id="btn-audio" class="glass-pill action-pill active" title="开关音乐与清脆碎弹音效">
+        <span id="audio-label">♪ 音效开</span>
+      </button>
+      <button id="btn-zen" class="glass-pill action-pill" title="隐藏全部界面，作为幻想乡动态治愈壁纸 (快捷键 Z)">
+        <span>◎ 壁纸</span>
+      </button>
+    </div>
+
+    <!-- Gentle Onboarding Hint -->
+    <div id="hint-pill" class="glass-pill hint-pill">
+      <span>轻划鼠标碎弹</span>
+      <span class="meta-dot">·</span>
+      <span>左键涟漪连爆</span>
+      <span class="meta-dot">·</span>
+      <span>右键 / 空格 释放华丽符卡</span>
+    </div>
+
+    <!-- Bottom Center: Spell Bomb Orb & Character Quick Switch -->
+    <div class="hud-bottom">
+      <div class="char-strip" id="char-strip"></div>
+
+      <button id="spell-orb-btn" class="spell-orb-btn" title="释放符卡 (右键 / 空格)">
+        <svg class="spell-ring" viewBox="0 0 100 100">
+          <circle class="spell-ring-bg" cx="50" cy="50" r="44"></circle>
+          <circle id="spell-ring-fg" class="spell-ring-fg" cx="50" cy="50" r="44"></circle>
+        </svg>
+        <div class="spell-orb-inner">
+          <div class="spell-orb-kicker" id="spell-orb-kicker">灵力充能</div>
+          <div class="spell-orb-name" id="spell-orb-name">梦想封印</div>
+          <div class="spell-orb-pct" id="spell-orb-pct">55%</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Collection / Unlock Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden">
+    <aside class="glass-drawer" role="dialog" aria-label="幻想图鉴与解锁">
+      <div class="drawer-header">
+        <div>
+          <h2>❖ 幻想图鉴</h2>
+          <p class="drawer-sub">无压力收集 · 自由切换角色、随从与幻想乡场景</p>
+        </div>
+        <button id="btn-close-drawer" class="close-btn" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="drawer-tabs">
+        <button class="tab-btn active" data-tab="characters">角色 · 符卡</button>
+        <button class="tab-btn" data-tab="companions">挂机随从</button>
+        <button class="tab-btn" data-tab="stages">场景 · 曲目</button>
+      </div>
+
+      <div id="drawer-body" class="drawer-body"></div>
+
+      <div class="drawer-footer">
+        <div class="footer-power">
+          当前灵力 <span class="p-badge small">P</span> <strong id="drawer-power">0</strong>
+        </div>
+        <div class="footer-bgm" id="drawer-bgm">♪ 《少女绮想曲 · 暮风八音盒》</div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

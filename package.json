@@ -1,0 +1,19 @@
+{
+  "name": "danmaku-pop",
+  "version": "1.0.0",
+  "description": "《幻想碎弹录 ～ Danmaku Pop!》— 东方Project主题解压碎弹小游戏",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "keywords": [
+    "touhou",
+    "danmaku",
+    "stress-relief",
+    "canvas",
+    "web-audio",
+    "game"
+  ],
+  "license": "MIT"
+}
