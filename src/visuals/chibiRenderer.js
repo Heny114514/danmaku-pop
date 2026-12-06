@@ -119,7 +119,8 @@ export class ChibiRenderer {
           ? 1.09 + Math.sin(time * 10) * 0.04
           : 1 + Math.sin(time * 3.5) * 0.02;
 
-      const size = 104 * joyBounce;
+      const baseSize = charId === 'flandre' ? 116 : 104;
+      const size = baseSize * joyBounce;
       ctx.rotate(this.happyTimer > 0 ? this.spinAngle : this.spinAngle);
 
       // Gentle directional mirror with safe minimum width during flip transition

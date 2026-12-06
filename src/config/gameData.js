@@ -58,7 +58,7 @@ export const CHARACTERS = [
     name: '芙兰朵露',
     shortName: '芙兰',
     enName: 'Flandre Scarlet',
-    sprite: null,
+    sprite: './assets/characters/flandre.png',
     title: '恶魔之妹',
     spellName: '禁忌「捏爆目玉」',
     spellEn: 'Taboo "Crush & Pop"',
