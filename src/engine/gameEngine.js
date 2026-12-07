@@ -47,8 +47,12 @@ export class GameEngine {
     this.pointerY = this.height * 0.62;
     this.prevPointerX = this.pointerX;
     this.prevPointerY = this.pointerY;
+    this.lastMouseX = this.pointerX;
+    this.lastMouseY = this.pointerY;
+    this.hasMousePos = false;
     this.pointerActive = false;
     this.idlePauseTimer = 0;
+    this.isIdleWandering = false;
     this.hasInteracted = false;
 
     // Gameplay & progression state
@@ -148,18 +152,31 @@ export class GameEngine {
 
     this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.prevPointerX = this.pointerX;
-      this.prevPointerY = this.pointerY;
-      this.pointerX = e.clientX - rect.left;
-      this.pointerY = e.clientY - rect.top;
-      this.pointerActive = true;
-      this.idlePauseTimer = 0;
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      this.lastMouseX = mx;
+      this.lastMouseY = my;
+      this.hasMousePos = true;
 
       if (!this.hasInteracted) {
         this.hasInteracted = true;
         this.audio.unlockAndStart(this.getStageConfig());
         this.uiCallbacks.onFirstInteraction();
       }
+
+      // In Auto/Zen idle mode, disable mouse following completely
+      if (this.state.autoSpell) {
+        return;
+      }
+
+      const wasWandering = this.isIdleWandering;
+      this.prevPointerX = wasWandering ? mx : this.pointerX;
+      this.prevPointerY = wasWandering ? my : this.pointerY;
+      this.pointerX = mx;
+      this.pointerY = my;
+      this.pointerActive = true;
+      this.idlePauseTimer = 0;
+      this.isIdleWandering = false;
 
       const char = this.getCharacterConfig();
       this.fx.addCursorPoint(this.pointerX, this.pointerY, char.trailColors);
@@ -168,8 +185,11 @@ export class GameEngine {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.pointerX = e.clientX - rect.left;
-      this.pointerY = e.clientY - rect.top;
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      this.lastMouseX = mx;
+      this.lastMouseY = my;
+      this.hasMousePos = true;
 
       if (!this.hasInteracted) {
         this.hasInteracted = true;
@@ -184,8 +204,20 @@ export class GameEngine {
         return;
       }
 
+      // When NOT in auto-cruise mode, a single left-click fully exits idle wandering
+      // and locks the chibi back into pointer-follow mode at the clicked position.
+      if (!this.state.autoSpell) {
+        this.prevPointerX = mx;
+        this.prevPointerY = my;
+        this.pointerX = mx;
+        this.pointerY = my;
+        this.pointerActive = true;
+        this.idlePauseTimer = 0;
+        this.isIdleWandering = false;
+      }
+
       // Left-click / tap emits a soothing ripple triggering domino chain explosions!
-      this.triggerRipple(this.pointerX, this.pointerY);
+      this.triggerRipple(mx, my);
     });
 
     this.canvas.addEventListener('contextmenu', (e) => {
@@ -353,12 +385,14 @@ export class GameEngine {
     const char = this.getCharacterConfig();
     this.spellCharge = 0;
     this.chibi.triggerJoySpin();
+    const castAimX = this.state.autoSpell ? this.width * 0.5 : this.pointerX;
+    const castAimY = this.state.autoSpell ? this.height * 0.44 : this.pointerY;
     this.spell.cast(
       char.id,
       this.chibi.x,
       this.chibi.y,
-      this.pointerX,
-      this.pointerY,
+      castAimX,
+      castAimY,
       this.width,
       this.height,
       this.fx,
@@ -438,6 +472,16 @@ export class GameEngine {
 
   toggleAutoSpell() {
     this.state.autoSpell = !this.state.autoSpell;
+    if (!this.state.autoSpell) {
+      this.idlePauseTimer = 0;
+      this.isIdleWandering = false;
+      if (this.hasMousePos) {
+        this.pointerX = this.lastMouseX;
+        this.pointerY = this.lastMouseY;
+        this.prevPointerX = this.lastMouseX;
+        this.prevPointerY = this.lastMouseY;
+      }
+    }
     this.saveState();
     this.uiCallbacks.onStateChange();
   }
@@ -485,19 +529,30 @@ export class GameEngine {
     }
     this.beatPulse = Math.max(0, this.beatPulse - rawDt * 2.8);
 
-    // Gentle idle drift for chibi if user is relaxing hands-off
-    this.idlePauseTimer += rawDt;
-    if (this.idlePauseTimer > 2.2) {
-      const driftX = this.width * 0.5 + Math.cos(this.time * 0.65) * Math.min(this.width * 0.24, 210);
-      const driftY = this.height * 0.52 + Math.sin(this.time * 1.1) * Math.min(this.height * 0.16, 120);
-      this.pointerX += (driftX - this.pointerX) * Math.min(1, rawDt * 1.8);
-      this.pointerY += (driftY - this.pointerY) * Math.min(1, rawDt * 1.8);
+    // Movement target:
+    // 1. In Auto/Zen idle mode (`autoSpell`), completely ignore mouse follow and cruise autonomously.
+    // 2. Otherwise, follow the player's pointer; only enter gentle idle wandering after 3.5s without input.
+    const prevChibiX = this.chibi.x;
+    const prevChibiY = this.chibi.y;
+    let spellAimX = this.pointerX;
+    let spellAimY = this.pointerY;
 
-      // In hands-off idle mode, chibi's gentle drift softly brushes bullets too!
-      if (this.state.autoSpell) {
-        const char = this.getCharacterConfig();
-        this.fx.addCursorPoint(this.chibi.x, this.chibi.y, char.trailColors);
-        this.swipePopSegment(this.chibi.x, this.chibi.y, this.chibi.x + 1, this.chibi.y + 1, 26);
+    if (this.state.autoSpell) {
+      this.isIdleWandering = true;
+      const cruiseX = this.width * 0.5 + Math.cos(this.time * 0.72) * Math.min(this.width * 0.28, 250);
+      const cruiseY = this.height * 0.48 + Math.sin(this.time * 1.18) * Math.min(this.height * 0.19, 145);
+      this.pointerX += (cruiseX - this.pointerX) * Math.min(1, rawDt * 2.6);
+      this.pointerY += (cruiseY - this.pointerY) * Math.min(1, rawDt * 2.6);
+      spellAimX = this.width * 0.5;
+      spellAimY = this.height * 0.44;
+    } else {
+      this.idlePauseTimer += rawDt;
+      if (this.idlePauseTimer > 3.5) {
+        this.isIdleWandering = true;
+        const driftX = this.width * 0.5 + Math.cos(this.time * 0.65) * Math.min(this.width * 0.24, 210);
+        const driftY = this.height * 0.52 + Math.sin(this.time * 1.1) * Math.min(this.height * 0.16, 120);
+        this.pointerX += (driftX - this.pointerX) * Math.min(1, rawDt * 1.8);
+        this.pointerY += (driftY - this.pointerY) * Math.min(1, rawDt * 1.8);
       }
     }
 
@@ -589,8 +644,8 @@ export class GameEngine {
       this.height,
       this.chibi.x,
       this.chibi.y,
-      this.pointerX,
-      this.pointerY,
+      spellAimX,
+      spellAimY,
       this.bullets,
       this.fx,
       this.audio,
@@ -599,6 +654,14 @@ export class GameEngine {
 
     // Chibi & FX
     this.chibi.update(rawDt, this.pointerX, this.pointerY, this.combo);
+
+    // In Auto/Zen mode, chibi's autonomous flight draws a glowing ribbon & pops bullets along its path
+    if (this.state.autoSpell) {
+      const char = this.getCharacterConfig();
+      this.fx.addCursorPoint(this.chibi.x, this.chibi.y, char.trailColors);
+      this.swipePopSegment(prevChibiX, prevChibiY, this.chibi.x, this.chibi.y, char.swipeRadius);
+    }
+
     this.fx.update(rawDt, this.chibi.x, this.chibi.y, (val) => {
       this.state.power += val;
     });
