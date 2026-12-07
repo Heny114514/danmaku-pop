@@ -63,10 +63,11 @@ export class FxRenderer {
     });
   }
 
-  spawnPowerOrb(x, y, value = 1) {
+  spawnPowerOrb(x, y, value = 1, spellGain = 0) {
     if (this.powerOrbs.length > 260) {
-      // Merge into an existing orb so value is never lost
+      // Merge into an existing orb so neither P value nor spell charge is ever lost
       this.powerOrbs[0].value += value;
+      this.powerOrbs[0].spellGain += spellGain;
       return;
     }
     const angle = Math.random() * Math.PI * 2;
@@ -77,6 +78,8 @@ export class FxRenderer {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 40,
       value,
+      spellGain,
+      homingSpeed: 0,
       age: 0,
       size: value >= 3 ? 8.5 : 6.2,
     });
@@ -205,32 +208,56 @@ export class FxRenderer {
       s.r = 6 + (s.maxRadius - 6) * eased;
     }
 
-    // Magnetic Power (P) orbs curving smoothly into chibi character
+    // Magnetic Power (P) orbs: no hard timeout; continuously accelerate toward chibi until absorbed
+    const captureRadius = 28;
     for (let i = this.powerOrbs.length - 1; i >= 0; i--) {
       const o = this.powerOrbs[i];
       o.age += dt;
 
+      const prevX = o.x;
+      const prevY = o.y;
       const dx = targetX - o.x;
       const dy = targetY - o.y;
-      const dist = Math.hypot(dx, dy) || 1;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= captureRadius) {
+        onCollectPower(o.value, o.spellGain);
+        this.powerOrbs.splice(i, 1);
+        continue;
+      }
 
       if (o.age > 0.14) {
-        const pull = Math.min(1800, 560 + o.age * 1650);
-        o.vx += (dx / dist) * pull * dt;
-        o.vy += (dy / dist) * pull * dt;
-        const drag = Math.pow(0.08, dt);
+        const seekTime = o.age - 0.14;
+        // Continuously accelerate homing speed with no upper cap so fast movement can never outrun orbs
+        const accel = 760 + seekTime * 1950;
+        o.homingSpeed += accel * dt;
+
+        const desiredVx = (dx / dist) * o.homingSpeed;
+        const desiredVy = (dy / dist) * o.homingSpeed;
+        const steer = Math.min(1, dt * (8.5 + seekTime * 14));
+        o.vx += (desiredVx - o.vx) * steer;
+        o.vy += (desiredVy - o.vy) * steer;
+      } else {
+        const drag = Math.pow(0.28, dt);
         o.vx *= drag;
         o.vy *= drag;
-      } else {
-        o.vx *= Math.pow(0.3, dt);
-        o.vy *= Math.pow(0.3, dt);
       }
 
       o.x += o.vx * dt;
       o.y += o.vy * dt;
 
-      if (dist < 28 || o.age > 2.2) {
-        onCollectPower(o.value);
+      // Swept segment-to-point distance check prevents tunneling at high homing speed
+      const segX = o.x - prevX;
+      const segY = o.y - prevY;
+      const segLenSq = segX * segX + segY * segY;
+      let t = 0;
+      if (segLenSq > 0.0001) {
+        t = Math.max(0, Math.min(1, ((targetX - prevX) * segX + (targetY - prevY) * segY) / segLenSq));
+      }
+      const closestX = prevX + segX * t;
+      const closestY = prevY + segY * t;
+      if (Math.hypot(targetX - closestX, targetY - closestY) <= captureRadius) {
+        onCollectPower(o.value, o.spellGain);
         this.powerOrbs.splice(i, 1);
       }
     }

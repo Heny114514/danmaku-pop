@@ -330,19 +330,16 @@ export class GameEngine {
     const particleCount = source.startsWith('spell_') ? 6 : 9;
     this.fx.spawnShatter(bullet.x, bullet.y, bullet.frozen ? '#ade8f4' : bullet.color, style, particleCount);
 
-    // Spawn magnetic golden Power orb
+    // Spawn magnetic golden Power orb carrying both P value and spell recharge value
     const bonusP = bullet.frozen ? type.pValue + 1 : type.pValue;
-    this.fx.spawnPowerOrb(bullet.x, bullet.y, bonusP);
+    const spellGain = source.startsWith('spell_') ? 0 : (source === 'chain' ? 1.8 : 1.35);
+    this.fx.spawnPowerOrb(bullet.x, bullet.y, bonusP, spellGain);
 
-    // Update combo & spell gauge
+    // Update combo (spell gauge now charges when orbs are absorbed by the chibi!)
     this.combo++;
     this.comboTimer = 2.4;
     this.state.totalPopped++;
     if (this.combo > this.state.maxCombo) this.state.maxCombo = this.combo;
-
-    if (!this.spell.isActive()) {
-      this.spellCharge = Math.min(this.spellMax, this.spellCharge + (source === 'chain' ? 1.8 : 1.35));
-    }
 
     if (this.combo > 0 && this.combo % 40 === 0) {
       this.chibi.triggerJoySpin();
@@ -662,8 +659,11 @@ export class GameEngine {
       this.swipePopSegment(prevChibiX, prevChibiY, this.chibi.x, this.chibi.y, char.swipeRadius);
     }
 
-    this.fx.update(rawDt, this.chibi.x, this.chibi.y, (val) => {
+    this.fx.update(rawDt, this.chibi.x, this.chibi.y, (val, spellGain) => {
       this.state.power += val;
+      if (!this.spell.isActive() && spellGain > 0) {
+        this.spellCharge = Math.min(this.spellMax, this.spellCharge + spellGain);
+      }
     });
 
     // Periodic save & HUD update
